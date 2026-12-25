@@ -1,13 +1,14 @@
 # WtSshFragment
 
-PowerShell-модуль для управления SSH-профилями в **Windows Terminal** через JSON Fragments (`servers.json`).
+PowerShell-модуль и автономный веб-конструктор для управления SSH-профилями в **Windows Terminal** через JSON Fragments (`servers.json`).
 
 Возможности:
 - детерминированный GUID (UUID v5) — повторный вызов `Add-WtSshProfile` с тем же именем обновляет профиль без дублей;
 - цветовые теги (`prod`, `vps`, `lab`, `home`) или произвольный HEX `#RRGGBB`;
 - иконки: локальные `.png`/`.ico` или эмодзи (с учётом особенностей рендера в Windows Terminal);
 - запуск `ssh` внутри PowerShell с `-NoExit`, чтобы вкладка не закрывалась при ошибке подключения;
-- управление профилями и вкладками через `Add-WtSshProfile`, `Remove-WtSshProfile`, `Get-WtSshProfile`, `Open-WtSshTab`.
+- управление профилями и вкладками через `Add-WtSshProfile`, `Remove-WtSshProfile`, `Get-WtSshProfile`, `Open-WtSshTab`;
+- веб-конструктор (`docs/index.html`) с предпросмотром вкладок, расчётом UUID v5 и экспортом в `servers.json` или PowerShell.
 
 ## Требования
 
@@ -134,6 +135,11 @@ Remove-WtSshProfile -Name "VPS-NL"
 Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\DavichTools.ssh-servers') -Recurse -Force
 ```
 
+## Веб-конструктор (`docs/index.html`)
+
+- Локально: откройте `docs/index.html` в браузере (работает офлайн, без зависимостей).
+- Онлайн: в настройках репозитория на GitHub включите **Pages** для ветки `main` и папки `/docs`.
+
 ## Конвертация SVG-флагов в PNG
 
 Windows Terminal не рендерит `.svg` в поле `icon` напрямую — используйте `.png` или `.ico`.
@@ -142,13 +148,14 @@ Windows Terminal не рендерит `.svg` в поле `icon` напряму�
 
 ```powershell
 $src = "$env:USERPROFILE\Downloads\flag-icons-main\1x1"
-$dst = Join-Path$env:LOCALAPPDATA 'Icons'
+$dst = Join-Path $env:LOCALAPPDATA 'Icons'
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
-foreach ($code in 'nl', 'de', 'us', 'fi', 'kz', 'ru') {$svg = Join-Path $src "$code.svg"
+foreach ($code in 'nl', 'de', 'us', 'fi', 'kz', 'ru') {
+    $svg = Join-Path $src "$code.svg"
     $png = Join-Path $dst "$code.png"
     if (Test-Path -LiteralPath $svg) {
-        magick -background none -density 256 $svg -resize 128x128$png
+        magick -background none -density 256 $svg -resize 128x128 $png
     }
 }
 ```
@@ -164,8 +171,9 @@ inkscape nl.svg --export-type=png --export-width=128 --export-height=128 --expor
 - **Кодировка модуля:** для Windows PowerShell 5.1 сохраняйте `WtSshFragment.psm1` в **UTF-8 with BOM**.
 - **Проверка синтаксиса:**
   ```powershell
-  $errors =$null
-  $null = [System.Management.Automation.Language.Parser]::ParseFile('.\WtSshFragment.psm1', [ref]$null, [ref]$errors)$errors
+  $errors = $null
+  $null = [System.Management.Automation.Language.Parser]::ParseFile('.\WtSshFragment.psm1', [ref]$null, [ref]$errors)
+  $errors
   ```
 - **Эмодзи-флаги:** составные флаги (`🇳🇱`, `🇩🇪`) в ряде сборок Windows могут отображаться как коды стран (`NL`, `DE`).
 - **Безопасность:** параметры подключения попадают в `commandline` внутри `servers.json` в открытом виде — используйте SSH-ключи, а не пароли.

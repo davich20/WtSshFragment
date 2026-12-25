@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WtSshFragment — Визуальный менеджер SSH-профилей</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --warn: #d97706;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ретро-акцентная шапка */
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #172554 100%);
+      color: #f8fafc;
+      border-bottom: 3px solid #3b82f6;
+      padding: 18px 20px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.14);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: #020617;
+      border: 2px solid #60a5fa;
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 16px;
+      color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Основной контейнер */
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Карточки */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-body {
+      padding: 18px;
+    }
+
+    /* Живой предпросмотр полосы вкладок Windows Terminal */
+    .wt-window {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: #0c0c0c;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+    }
+
+    .wt-tabstrip {
+      background: #1f1f1f;
+      padding: 8px 10px 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .wt-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 150px;
+      max-width: 240px;
+      padding: 8px 12px;
+      border-top-left-radius: 8px;
+      border-top-right-radius: 8px;
+      background: #2b2b2b;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-bottom: none;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+      flex-shrink: 0;
+    }
+
+    .wt-tab:hover {
+      opacity: 0.94;
+    }
+
+    .wt-tab.active {
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.25);
+      z-index: 2;
+      font-weight: 600;
+    }
+
+    .wt-tab-icon {
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .wt-tab-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .wt-tab-close {
+      font-size: 13px;
+      opacity: 0.65;
+      margin-left: 4px;
+    }
+
+    .wt-tab-plus {
+      color: #94a3b8;
+      padding: 7px 11px;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      border-radius: 6px 6px 0 0;
+      flex-shrink: 0;
+    }
+
+    .wt-tab-plus:hover {
+      background: #2e2e2e;
+      color: #fff;
+    }
+
+    .wt-console {
+      padding: 12px 16px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: #e2e8f0;
+      min-height: 62px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .wt-prompt-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wt-muted {
+      color: #94a3b8;
+    }
+
+    /* Сетка рабочего пространства */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Список профилей */
+    .profile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .profile-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .profile-item:hover {
+      border-color: var(--border-strong);
+      background: #f8fafc;
+    }
+
+    .profile-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12);
+      background: #eff6ff;
+    }
+
+    .profile-item-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      border: 1px solid rgba(15, 23, 42, 0.15);
+    }
+
+    .profile-item-title {
+      font-weight: 700;
+      font-size: 14px;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-item-sub {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-item-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+    }
+
+    /* Форма */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .req {
+      color: var(--danger);
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .mono-input {
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+
+    .guid-box {
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #334155;
+      word-break: break-all;
+    }
+
+    /* Цветовые теги */
+    .color-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tag-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.12s ease;
+    }
+
+    .tag-btn:hover {
+      border-color: #64748b;
+    }
+
+    .tag-btn.active {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.12);
+      background: #f8fafc;
+    }
+
+    .color-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 3px 8px 3px 4px;
+      background: #fff;
+    }
+
+    input[type="color"] {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+      border-radius: 999px;
+    }
+
+    .color-hex {
+      font-family: var(--mono);
+      font-size: 12px;
+      width: 72px !important;
+      padding: 2px 4px !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+
+    /* Быстрые эмодзи */
+    .emoji-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .emoji-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .emoji-btn:hover {
+      background: #e2e8f0;
+      transform: translateY(-1px);
+    }
+
+    /* Чекбокс */
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Кнопки */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #f1f5f9;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-dark {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+    }
+
+    .btn-dark:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fff;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-bg);
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    /* Вкладки вывода кода */
+    .output-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .output-tab {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .output-tab.active {
+      background: #ffffff;
+      border-color: var(--border-strong);
+      color: var(--accent);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .code-area {
+      position: relative;
+    }
+
+    pre.code-output {
+      margin: 0;
+      padding: 16px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 460px;
+      white-space: pre;
+    }
+
+    .scope-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .scope-toggle button {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .scope-toggle button.active {
+      background: #eff6ff;
+      color: var(--accent);
+    }
+
+    /* Модальное окно импорта */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 620px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Тост уведомлений */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.error {
+      background: #991b1b;
+    }
+
+    .toast.success {
+      background: #065f46;
+    }
+  </style>
+</head>
+<body>
+  <!-- Шапка приложения -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">&gt;_</div>
+        <div>
+          <h1>WtSshFragment Studio</h1>
+          <p>Визуальный генератор SSH-профилей и JSON Fragments для Windows Terminal</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-dark" id="btnOpenImport" type="button">📥 Импорт servers.json</button>
+        <button class="btn btn-dark" id="btnResetDemo" type="button" title="Вернуть 2 стартовых примера">🔄 Сбросить примеры</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Живой предпросмотр полосы вкладок Windows Terminal -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">🪟 Живой предпросмотр вкладок Windows Terminal</h2>
+        <span class="hint">Кликните по вкладке, чтобы выбрать профиль для редактирования</span>
+      </div>
+      <div class="card-body">
+        <div class="wt-window">
+          <div class="wt-tabstrip" id="wtTabStrip"></div>
+          <div class="wt-console" id="wtConsole"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Панель списка и форма редактирования -->
+    <section class="workspace-grid">
+      <!-- Список профилей -->
+      <aside class="card">
+        <div class="card-header">
+          <h2 class="card-title">📋 Профили (<span id="profileCount">0</span>)</h2>
+          <button class="btn btn-primary btn-sm" id="btnNewProfile" type="button">＋ Добавить</button>
+        </div>
+        <div class="card-body">
+          <div class="profile-list" id="profileList"></div>
+        </div>
+      </aside>
+
+      <!-- Форма создания / редактирования -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title" id="formTitle">✏️ Редактирование профиля</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btnDuplicateCurrent" type="button">📄 Дублировать</button>
+            <button class="btn btn-danger btn-sm" id="btnDeleteCurrent" type="button">🗑️ Удалить</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <form id="profileForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label for="fName">Имя профиля (Name) <span class="req">*</span></label>
+                <input type="text" id="fName" placeholder="Например: VPS-NL" required />
+              </div>
+
+              <div class="field">
+                <label for="fHost">Хост / IP (HostName) <span class="req">*</span></label>
+                <input type="text" id="fHost" placeholder="203.0.113.10" required />
+              </div>
+
+              <div class="field">
+                <label for="fUser">Пользователь (User)</label>
+                <input type="text" id="fUser" placeholder="root" value="root" />
+              </div>
+
+              <div class="field">
+                <label for="fPort">Порт (Port)</label>
+                <input type="number" id="fPort" min="1" max="65535" value="22" />
+              </div>
+
+              <div class="field full">
+                <label>Цвет вкладки (TabColor)</label>
+                <div class="color-row">
+                  <button type="button" class="tag-btn" data-tag="prod" data-hex="#dc2626">
+                    <span class="color-dot" style="background:#dc2626"></span>prod
+                  </button>
+                  <button type="button" class="tag-btn" data-tag="vps" data-hex="#1d4ed8">
+                    <span class="color-dot" style="background:#1d4ed8"></span>vps
+                  </button>
+                  <button type="button" class="tag-btn" data-tag="lab" data-hex="#059669">
+                    <span class="color-dot" style="background:#059669"></span>lab
+                  </button>
+                  <button type="button" class="tag-btn" data-tag="home" data-hex="#d97706">
+                    <span class="color-dot" style="background:#d97706"></span>home
+                  </button>
+                  <div class="color-picker-wrap">
+                    <input type="color" id="fColorPicker" value="#1d4ed8" title="Выбрать произвольный цвет" />
+                    <input type="text" id="fColorHex" class="color-hex" value="#1d4ed8" maxlength="7" aria-label="HEX цвет" />
+                  </div>
+                  <button type="button" class="btn btn-sm" id="btnClearColor" title="Без цвета">Без цвета</button>
+                </div>
+              </div>
+
+              <div class="field full">
+                <label for="fIcon">Иконка (Icon) — путь к .png/.ico или эмодзи</label>
+                <input type="text" id="fIcon" placeholder="🇳🇱 или %LOCALAPPDATA%\Icons\nl.png" />
+                <div class="emoji-bar" id="emojiBar">
+                  <button type="button" class="emoji-btn" data-emoji="🇳🇱" title="Нидерланды">🇳🇱</button>
+                  <button type="button" class="emoji-btn" data-emoji="🇩🇪" title="Германия">🇩🇪</button>
+                  <button type="button" class="emoji-btn" data-emoji="🇺🇸" title="США">🇺🇸</button>
+                  <button type="button" class="emoji-btn" data-emoji="🇫🇮" title="Финляндия">🇫🇮</button>
+                  <button type="button" class="emoji-btn" data-emoji="🇷🇺" title="Россия">🇷🇺</button>
+                  <button type="button" class="emoji-btn" data-emoji="🗄️" title="База данных">🗄️</button>
+                  <button type="button" class="emoji-btn" data-emoji="🖥️" title="Сервер">🖥️</button>
+                  <button type="button" class="emoji-btn" data-emoji="🚀" title="Прод">🚀</button>
+                  <button type="button" class="emoji-btn" data-emoji="🧪" title="Лаборатория">🧪</button>
+                  <button type="button" class="emoji-btn" data-emoji="🏠" title="Дом">🏠</button>
+                  <button type="button" class="emoji-btn" data-emoji="🔐" title="Bastion">🔐</button>
+                  <button type="button" class="emoji-btn" data-emoji="⚙️" title="Инфраструктура">⚙️</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="fIdentityFile">IdentityFile (-i)</label>
+                <input type="text" id="fIdentityFile" class="mono-input" placeholder="$HOME\.ssh\id_ed25519" />
+              </div>
+
+              <div class="field">
+                <label for="fProxyJump">ProxyJump (-J)</label>
+                <input type="text" id="fProxyJump" class="mono-input" placeholder="jump@203.0.113.2:22" />
+              </div>
+
+              <div class="field">
+                <label for="fCommand">Удалённая команда (-Command)</label>
+                <input type="text" id="fCommand" class="mono-input" placeholder="htop" />
+              </div>
+
+              <div class="field">
+                <label for="fStartingDir">StartingDirectory</label>
+                <input type="text" id="fStartingDir" class="mono-input" placeholder="$HOME" />
+              </div>
+
+              <div class="field full">
+                <label class="checkbox-row" for="fPreferPwsh">
+                  <input type="checkbox" id="fPreferPwsh" />
+                  <span>PreferPwsh — использовать <code>pwsh.exe</code> вместо <code>powershell.exe</code></span>
+                </label>
+              </div>
+
+              <div class="field full">
+                <label>Детерминированный GUID (UUID v5, совместим с WtSshFragment.psm1)</label>
+                <div class="guid-box" id="fGuidPreview">{00000000-0000-0000-0000-000000000000}</div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+    </section>
+
+    <!-- Блок вывода кода -->
+    <section class="card">
+      <div class="card-header">
+        <div class="output-tabs">
+          <button type="button" class="output-tab active" data-out="ps">PowerShell (Add-WtSshProfile)</button>
+          <button type="button" class="output-tab" data-out="json">JSON (servers.json)</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="scope-toggle" id="psScopeToggle">
+            <button type="button" data-scope="all" class="active">Все профили</button>
+            <button type="button" data-scope="selected">Только выбранный</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnCopyCode">📋 Копировать</button>
+          <button type="button" class="btn btn-sm" id="btnDownloadJson">💾 Скачать servers.json</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="hint" id="outputPathHint" style="margin-bottom:10px;">
+          Команды готовы к выполнению после <code>Import-Module .\WtSshFragment.psm1 -Force</code>
+        </div>
+        <div class="code-area">
+          <pre class="code-output" id="codeOutput"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Модальное окно импорта -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="card-header">
+        <h2 class="card-title" id="importTitle">📥 Импорт существующего servers.json</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseImport">✕</button>
+      </div>
+      <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="hint">
+          Загрузите файл <code>servers.json</code> или вставьте его содержимое ниже. Мы автоматически разберём <code>name</code>, <code>tabColor</code>, <code>icon</code>, <code>startingDirectory</code> и параметры <code>ssh</code> из <code>commandline</code>.
+        </div>
+        <div>
+          <input type="file" id="importFileInput" accept=".json,application/json" />
+        </div>
+        <textarea id="importTextarea" class="mono-input" rows="9" placeholder='{ "profiles": [ ... ] }'></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btnCancelImport">Отмена</button>
+        <button type="button" class="btn btn-primary" id="btnDoImportMerge">Добавить к текущим</button>
+        <button type="button" class="btn btn-danger" id="btnDoImportReplace">Заменить всё</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'wt_ssh_fragment_studio_v1';
+      const NAMESPACE_DNS = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+      const DEFAULT_COLORS = {
+        prod: '#dc2626',
+        vps: '#1d4ed8',
+        lab: '#059669',
+        home: '#d97706'
+      };
+
+      const DEMO_PROFILES = () => [
+        {
+          id: genLocalId(),
+          name: 'VPS-NL',
+          hostName: '203.0.113.10',
+          user: 'root',
+          port: 2222,
+          tabColorTag: 'vps',
+          tabColor: '#1d4ed8',
+          icon: '🇳🇱',
+          identityFile: '',
+          proxyJump: '',
+          command: '',
+          startingDirectory: '',
+          preferPwsh: false
+        },
+        {
+          id: genLocalId(),
+          name: 'Prod DB',
+          hostName: '10.0.0.5',
+          user: 'root',
+          port: 22,
+          tabColorTag: 'prod',
+          tabColor: '#dc2626',
+          icon: '🗄️',
+          identityFile: '',
+          proxyJump: '',
+          command: '',
+          startingDirectory: '',
+          preferPwsh: false
+        }
+      ];
+
+      let state = {
+        profiles: [],
+        selectedId: null,
+        outputTab: 'ps',
+        psScope: 'all'
+      };
+
+      const guidCache = new Map();
+
+      function genLocalId() {
+        return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      }
+
+      /* ====== Детерминированный UUID v5 (SHA-1, полностью идентичен WtSshFragment.psm1) ====== */
+      function uuidToBytes(uuid) {
+        const hex = uuid.replace(/-/g, '');
+        const bytes = new Uint8Array(16);
+        for (let i = 0; i < 16; i++) {
+          bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+        }
+        return bytes;
+      }
+
+      function bytesToUuid(bytes) {
+        const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        return (
+          hex.slice(0, 8) + '-' +
+          hex.slice(8, 12) + '-' +
+          hex.slice(12, 16) + '-' +
+          hex.slice(16, 20) + '-' +
+          hex.slice(20, 32)
+        );
+      }
+
+      async function getDeterministicGuid(name) {
+        const key = 'ssh-fragment:' + String(name || '').trim().toLowerCase();
+        if (guidCache.has(key)) {
+          return guidCache.get(key);
+        }
+        const nsBytes = uuidToBytes(NAMESPACE_DNS);
+        const nameBytes = new TextEncoder().encode(key);
+        const combined = new Uint8Array(nsBytes.length + nameBytes.length);
+        combined.set(nsBytes, 0);
+        combined.set(nameBytes, nsBytes.length);
+
+        const hashBuffer = await crypto.subtle.digest('SHA-1', combined);
+        const hashBytes = new Uint8Array(hashBuffer).slice(0, 16);
+
+        // RFC 4122: version 5 и variant 10xx
+        hashBytes[6] = (hashBytes[6] & 0x0f) | 0x50;
+        hashBytes[8] = (hashBytes[8] & 0x3f) | 0x80;
+
+        const guid = '{' + bytesToUuid(hashBytes) + '}';
+        guidCache.set(key, guid);
+        return guid;
+      }
+
+      /* ====== Форматирование команд ====== */
+      function psSingleQuote(value) {
+        return "'" + String(value).replace(/'/g, "''") + "'";
+      }
+
+      function buildCommandline(p) {
+        const port = Number(p.port) >= 1 && Number(p.port) <= 65535 ? Number(p.port) : 22;
+        const user = (p.user || 'root').trim() || 'root';
+        const host = (p.hostName || 'example.com').trim();
+        const parts = ['ssh', '-p', String(port)];
+
+        if (p.identityFile && p.identityFile.trim()) {
+          parts.push('-i', psSingleQuote(p.identityFile.trim()));
+        }
+        if (p.proxyJump && p.proxyJump.trim()) {
+          parts.push('-J', psSingleQuote(p.proxyJump.trim()));
+        }
+        parts.push(psSingleQuote(user + '@' + host));
+        if (p.command && p.command.trim()) {
+          parts.push(psSingleQuote(p.command.trim()));
+        }
+
+        const shellExe = p.preferPwsh ? 'pwsh.exe' : 'powershell.exe';
+        return `${shellExe} -NoExit -Command "& { ${parts.join(' ')} }"`;
+      }
+
+      function buildPowerShellBlock(p) {
+        const lines = ['Add-WtSshProfile `'];
+        lines.push(`    -Name "${escapePsDouble(p.name || 'New Server')}" \``);
+        lines.push(`    -HostName "${escapePsDouble(p.hostName || '')}" \``);
+        lines.push(`    -User "${escapePsDouble((p.user || 'root').trim() || 'root')}" \``);
+        lines.push(`    -Port ${Number(p.port) || 22}`);
+
+        const addParam = (flag, val) => {
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            lines[lines.length - 1] += ' `';
+            lines.push(`    ${flag} "${escapePsDouble(String(val).trim())}"`);
+          }
+        };
+
+        if (p.tabColor) {
+          const colorVal = p.tabColorTag && DEFAULT_COLORS[p.tabColorTag] === p.tabColor.toLowerCase()
+            ? p.tabColorTag
+            : p.tabColor;
+          addParam('-TabColor', colorVal);
+        }
+        addParam('-Icon', p.icon);
+        addParam('-IdentityFile', p.identityFile);
+        addParam('-ProxyJump', p.proxyJump);
+        addParam('-Command', p.command);
+        addParam('-StartingDirectory', p.startingDirectory);
+        if (p.preferPwsh) {
+          lines[lines.length - 1] += ' `';
+          lines.push('    -PreferPwsh');
+        }
+        return lines.join('\n');
+      }
+
+      function escapePsDouble(str) {
+        return String(str).replace(/`/g, '``').replace(/"/g, '`"');
+      }
+
+      /* ====== Сохранение / Загрузка ====== */
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            profiles: state.profiles,
+            selectedId: state.selectedId,
+            outputTab: state.outputTab,
+            psScope: state.psScope
+          }));
+        } catch (err) {
+          console.warn('Не удалось сохранить в localStorage:', err);
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.profiles = DEMO_PROFILES();
+            state.selectedId = state.profiles[0].id;
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.profiles)) {
+            state.profiles = parsed.profiles;
+          } else {
+            state.profiles = DEMO_PROFILES();
+          }
+          state.selectedId = state.profiles.some(p => p.id === parsed.selectedId)
+            ? parsed.selectedId
+            : (state.profiles[0]?.id || null);
+          if (parsed.outputTab === 'ps' || parsed.outputTab === 'json') {
+            state.outputTab = parsed.outputTab;
+          }
+          if (parsed.psScope === 'all' || parsed.psScope === 'selected') {
+            state.psScope = parsed.psScope;
+          }
+        } catch {
+          state.profiles = DEMO_PROFILES();
+          state.selectedId = state.profiles[0].id;
+        }
+      }
+
+      function getSelectedProfile() {
+        return state.profiles.find(p => p.id === state.selectedId) || null;
+      }
+
+      /* ====== Вычисление контрастного цвета текста для вкладки ====== */
+      function isLightColor(hex) {
+        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return false;
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return luminance > 0.62;
+      }
+
+      function isImagePath(icon) {
+        if (!icon) return false;
+        return /[\\/]|\.(png|ico|jpe?g|webp|svg)$/i.test(icon.trim());
+      }
+
+      /* ====== Тост ====== */
+      let toastTimer = null;
+      function showToast(msg, type = 'default') {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'toast show' + (type === 'error' ? ' error' : type === 'success' ? ' success' : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('show');
+        }, 2400);
+      }
+
+      /* ====== Рендер ====== */
+      function renderTabStrip() {
+        const strip = document.getElementById('wtTabStrip');
+        const consoleEl = document.getElementById('wtConsole');
+        strip.innerHTML = '';
+
+        state.profiles.forEach(p => {
+          const tab = document.createElement('div');
+          const isActive = p.id === state.selectedId;
+          tab.className = 'wt-tab' + (isActive ? ' active' : '');
+          if (p.tabColor) {
+            tab.style.background = p.tabColor;
+            tab.style.color = isLightColor(p.tabColor) ? '#0f172a' : '#f8fafc';
+          }
+
+          const iconSpan = document.createElement('span');
+          iconSpan.className = 'wt-tab-icon';
+          if (p.icon) {
+            iconSpan.textContent = isImagePath(p.icon) ? '🖼️' : p.icon;
+            if (isImagePath(p.icon)) {
+              iconSpan.title = p.icon;
+            }
+          } else {
+            iconSpan.textContent = '❯';
+          }
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'wt-tab-name';
+          nameSpan.textContent = p.name || 'Без имени';
+
+          const closeSpan = document.createElement('span');
+          closeSpan.className = 'wt-tab-close';
+          closeSpan.textContent = '×';
+
+          tab.append(iconSpan, nameSpan, closeSpan);
+          tab.addEventListener('click', () => selectProfile(p.id));
+          strip.appendChild(tab);
+        });
+
+        const plus = document.createElement('div');
+        plus.className = 'wt-tab-plus';
+        plus.textContent = '+';
+        plus.title = 'Добавить новый профиль';
+        plus.addEventListener('click', createNewProfile);
+        strip.appendChild(plus);
+
+        const active = getSelectedProfile();
+        if (active) {
+          const cmd = buildCommandline(active);
+          consoleEl.innerHTML = '';
+          const l1 = document.createElement('div');
+          l1.className = 'wt-prompt-line wt-muted';
+          l1.textContent = `PS> ${cmd}`;
+          const l2 = document.createElement('div');
+          l2.className = 'wt-prompt-line';
+          l2.textContent = `Подключение к ${active.user || 'root'}@${active.hostName || '...'} (порт ${active.port || 22})...`;
+          consoleEl.append(l1, l2);
+        } else {
+          consoleEl.innerHTML = '<div class="wt-muted">Нет выбранного профиля. Нажмите «+ Добавить».</div>';
+        }
+      }
+
+      function renderProfileList() {
+        const list = document.getElementById('profileList');
+        const count = document.getElementById('profileCount');
+        count.textContent = String(state.profiles.length);
+        list.innerHTML = '';
+
+        if (state.profiles.length === 0) {
+          list.innerHTML = '<div class="empty-state">Список пуст. Добавьте первый SSH-профиль или импортируйте <code>servers.json</code>.</div>';
+          return;
+        }
+
+        state.profiles.forEach(p => {
+          const item = document.createElement('div');
+          item.className = 'profile-item' + (p.id === state.selectedId ? ' active' : '');
+
+          const top = document.createElement('div');
+          top.className = 'profile-item-top';
+
+          const dot = document.createElement('span');
+          dot.className = 'color-dot';
+          dot.style.background = p.tabColor || '#94a3b8';
+
+          const icon = document.createElement('span');
+          icon.textContent = p.icon ? (isImagePath(p.icon) ? '🖼️' : p.icon) : '💻';
+          icon.style.fontSize = '15px';
+
+          const title = document.createElement('div');
+          title.className = 'profile-item-title';
+          title.textContent = p.name || 'Без имени';
+
+          top.append(dot, icon, title);
+
+          const sub = document.createElement('div');
+          sub.className = 'profile-item-sub';
+          sub.textContent = `${p.user || 'root'}@${p.hostName || '—'}:${p.port || 22}`;
+
+          const actions = document.createElement('div');
+          actions.className = 'profile-item-actions';
+
+          const btnDup = document.createElement('button');
+          btnDup.type = 'button';
+          btnDup.className = 'btn btn-sm';
+          btnDup.textContent = '📄';
+          btnDup.title = 'Дублировать';
+          btnDup.addEventListener('click', (e) => {
+            e.stopPropagation();
+            duplicateProfile(p.id);
+          });
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn btn-danger btn-sm';
+          btnDel.textContent = '🗑️';
+          btnDel.title = 'Удалить';
+          btnDel.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteProfile(p.id);
+          });
+
+          actions.append(btnDup, btnDel);
+          item.append(top, sub, actions);
+          item.addEventListener('click', () => selectProfile(p.id));
+          list.appendChild(item);
+        });
+      }
+
+      async function renderForm() {
+        const p = getSelectedProfile();
+        const form = document.getElementById('profileForm');
+        const inputs = form.querySelectorAll('input, button');
+
+        if (!p) {
+          document.getElementById('formTitle').textContent = '✏️ Нет выбранного профиля';
+          inputs.forEach(el => { el.disabled = true; });
+          document.getElementById('fGuidPreview').textContent = '—';
+          return;
+        }
+
+        inputs.forEach(el => { el.disabled = false; });
+        document.getElementById('formTitle').textContent = `✏️ Редактирование: ${p.name || 'Новый профиль'}`;
+        document.getElementById('fName').value = p.name || '';
+        document.getElementById('fHost').value = p.hostName || '';
+        document.getElementById('fUser').value = p.user ?? 'root';
+        document.getElementById('fPort').value = p.port ?? 22;
+        document.getElementById('fIcon').value = p.icon || '';
+        document.getElementById('fIdentityFile').value = p.identityFile || '';
+        document.getElementById('fProxyJump').value = p.proxyJump || '';
+        document.getElementById('fCommand').value = p.command || '';
+        document.getElementById('fStartingDir').value = p.startingDirectory || '';
+        document.getElementById('fPreferPwsh').checked = Boolean(p.preferPwsh);
+
+        const hex = (p.tabColor || '').toLowerCase();
+        if (/^#[0-9a-f]{6}$/.test(hex)) {
+          document.getElementById('fColorPicker').value = hex;
+          document.getElementById('fColorHex').value = hex;
+        } else {
+          document.getElementById('fColorHex').value = '';
+        }
+
+        document.querySelectorAll('.tag-btn').forEach(btn => {
+          btn.classList.toggle('active', Boolean(hex) && btn.dataset.hex === hex);
+        });
+
+        const guid = await getDeterministicGuid(p.name || '');
+        document.getElementById('fGuidPreview').textContent = guid;
+      }
+
+      async function renderOutput() {
+        document.querySelectorAll('.output-tab').forEach(t => {
+          t.classList.toggle('active', t.dataset.out === state.outputTab);
+        });
+        document.querySelectorAll('#psScopeToggle button').forEach(b => {
+          b.classList.toggle('active', b.dataset.scope === state.psScope);
+        });
+
+        const scopeToggle = document.getElementById('psScopeToggle');
+        const hint = document.getElementById('outputPathHint');
+        const output = document.getElementById('codeOutput');
+
+        if (state.outputTab === 'ps') {
+          scopeToggle.style.display = 'inline-flex';
+          hint.innerHTML = 'Команды готовы к выполнению после <code>Import-Module .\\WtSshFragment.psm1 -Force</code>';
+          const targets = state.psScope === 'selected'
+            ? (getSelectedProfile() ? [getSelectedProfile()] : [])
+            : state.profiles;
+          output.textContent = targets.length
+            ? targets.map(buildPowerShellBlock).join('\n\n')
+            : '# Нет профилей для генерации команд';
+        } else {
+          scopeToggle.style.display = 'none';
+          hint.innerHTML = 'Путь фрагмента: <code>%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\Fragments\\DavichTools.ssh-servers\\servers.json</code>';
+          const profilesJson = [];
+          for (const p of state.profiles) {
+            const obj = {
+              guid: await getDeterministicGuid(p.name || ''),
+              name: p.name || '',
+              commandline: buildCommandline(p)
+            };
+            if (p.tabColor && /^#[0-9a-fA-F]{6}$/.test(p.tabColor)) {
+              obj.tabColor = p.tabColor.toLowerCase();
+            }
+            if (p.icon && p.icon.trim()) {
+              obj.icon = p.icon.trim();
+            }
+            if (p.startingDirectory && p.startingDirectory.trim()) {
+              obj.startingDirectory = p.startingDirectory.trim();
+            }
+            profilesJson.push(obj);
+          }
+          output.textContent = JSON.stringify({ profiles: profilesJson }, null, 2) + '\n';
+        }
+      }
+
+      async function renderAll() {
+        renderTabStrip();
+        renderProfileList();
+        await renderForm();
+        await renderOutput();
+        saveState();
+      }
+
+      /* ====== Действия CRUD ====== */
+      function selectProfile(id) {
+        state.selectedId = id;
+        renderAll();
+      }
+
+      function createNewProfile() {
+        const idx = state.profiles.length + 1;
+        const p = {
+          id: genLocalId(),
+          name: `Server-${idx}`,
+          hostName: '192.168.1.100',
+          user: 'root',
+          port: 22,
+          tabColorTag: 'lab',
+          tabColor: '#059669',
+          icon: '🖥️',
+          identityFile: '',
+          proxyJump: '',
+          command: '',
+          startingDirectory: '',
+          preferPwsh: false
+        };
+        state.profiles.push(p);
+        state.selectedId = p.id;
+        renderAll();
+        showToast('Добавлен новый профиль', 'success');
+      }
+
+      function duplicateProfile(id) {
+        const orig = state.profiles.find(p => p.id === id);
+        if (!orig) return;
+        const copy = { ...orig, id: genLocalId(), name: `${orig.name} (копия)` };
+        state.profiles.push(copy);
+        state.selectedId = copy.id;
+        renderAll();
+        showToast('Профиль продублирован', 'success');
+      }
+
+      function deleteProfile(id) {
+        const idx = state.profiles.findIndex(p => p.id === id);
+        if (idx === -1) return;
+        state.profiles.splice(idx, 1);
+        if (state.selectedId === id) {
+          state.selectedId = state.profiles[Math.max(0, idx - 1)]?.id || null;
+        }
+        renderAll();
+        showToast('Профиль удалён');
+      }
+
+      async function updateSelectedFromForm() {
+        const p = getSelectedProfile();
+        if (!p) return;
+        p.name = document.getElementById('fName').value;
+        p.hostName = document.getElementById('fHost').value;
+        p.user = document.getElementById('fUser').value;
+        const portVal = parseInt(document.getElementById('fPort').value, 10);
+        p.port = Number.isFinite(portVal) ? Math.min(65535, Math.max(1, portVal)) : 22;
+        p.icon = document.getElementById('fIcon').value;
+        p.identityFile = document.getElementById('fIdentityFile').value;
+        p.proxyJump = document.getElementById('fProxyJump').value;
+        p.command = document.getElementById('fCommand').value;
+        p.startingDirectory = document.getElementById('fStartingDir').value;
+        p.preferPwsh = document.getElementById('fPreferPwsh').checked;
+
+        document.getElementById('formTitle').textContent = `✏️ Редактирование: ${p.name || 'Новый профиль'}`;
+        document.getElementById('fGuidPreview').textContent = await getDeterministicGuid(p.name || '');
+
+        renderTabStrip();
+        renderProfileList();
+        await renderOutput();
+        saveState();
+      }
+
+      /* ====== Парсинг servers.json при импорте ====== */
+      function parseCommandline(cmd) {
+        const res = {
+          user: 'root',
+          hostName: '',
+          port: 22,
+          identityFile: '',
+          proxyJump: '',
+          command: '',
+          preferPwsh: false
+        };
+        if (!cmd || typeof cmd !== 'string') return res;
+
+        res.preferPwsh = /^\s*pwsh\.exe\b/i.test(cmd);
+
+        const portMatch = cmd.match(/\s-p\s+(\d+)/);
+        if (portMatch) res.port = parseInt(portMatch[1], 10);
+
+        const iMatch = cmd.match(/\s-i\s+'((?:''|[^'])*)'/);
+        if (iMatch) res.identityFile = iMatch[1].replace(/''/g, "'");
+
+        const jMatch = cmd.match(/\s-J\s+'((?:''|[^'])*)'/);
+        if (jMatch) res.proxyJump = jMatch[1].replace(/''/g, "'");
+
+        // Извлекаем все аргументы в одинарных кавычках внутри блока ssh
+        const innerMatch = cmd.match(/&\s*\{\s*ssh\s+([^}]*)\}/i);
+        if (innerMatch) {
+          const rest = innerMatch[1]
+            .replace(/-p\s+\d+/, '')
+            .replace(/-i\s+'(?:''|[^'])*'/, '')
+            .replace(/-J\s+'(?:''|[^'])*'/, '');
+          const quoted = [];
+          const re = /'((?:''|[^'])*)'/g;
+          let m;
+          while ((m = re.exec(rest)) !== null) {
+            quoted.push(m[1].replace(/''/g, "'"));
+          }
+          if (quoted[0]) {
+            const target = quoted[0];
+            if (target.includes('@')) {
+              const at = target.indexOf('@');
+              res.user = target.slice(0, at);
+              res.hostName = target.slice(at + 1);
+            } else {
+              res.hostName = target;
+            }
+          }
+          if (quoted[1]) {
+            res.command = quoted[1];
+          }
+        }
+        return res;
+      }
+
+      function importJson(replaceAll) {
+        const raw = document.getElementById('importTextarea').value.trim();
+        if (!raw) {
+          showToast('Вставьте JSON или выберите файл', 'error');
+          return;
+        }
+        try {
+          const doc = JSON.parse(raw);
+          const list = Array.isArray(doc) ? doc : doc.profiles;
+          if (!Array.isArray(list)) {
+            throw new Error('Ожидается объект с массивом "profiles"');
+          }
+          const imported = list.map(item => {
+            const parsed = parseCommandline(item.commandline || '');
+            const color = typeof item.tabColor === 'string' ? item.tabColor.trim().toLowerCase() : '';
+            const tag = Object.keys(DEFAULT_COLORS).find(k => DEFAULT_COLORS[k] === color) || '';
+            return {
+              id: genLocalId(),
+              name: item.name || 'Imported',
+              hostName: parsed.hostName,
+              user: parsed.user,
+              port: parsed.port,
+              tabColorTag: tag,
+              tabColor: /^#[0-9a-f]{6}$/.test(color) ? color : '',
+              icon: item.icon || '',
+              identityFile: parsed.identityFile,
+              proxyJump: parsed.proxyJump,
+              command: parsed.command,
+              startingDirectory: item.startingDirectory || '',
+              preferPwsh: parsed.preferPwsh
+            };
+          });
+
+          if (replaceAll) {
+            state.profiles = imported;
+          } else {
+            state.profiles = state.profiles.concat(imported);
+          }
+          state.selectedId = state.profiles[0]?.id || null;
+          closeImportModal();
+          renderAll();
+          showToast(`Импортировано профилей: ${imported.length}`, 'success');
+        } catch (err) {
+          showToast('Ошибка разбора JSON: ' + err.message, 'error');
+        }
+      }
+
+      function openImportModal() {
+        document.getElementById('importModal').classList.add('open');
+      }
+
+      function closeImportModal() {
+        document.getElementById('importModal').classList.remove('open');
+      }
+
+      /* ====== Копирование и скачивание ====== */
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast('Скопировано в буфер обмена', 'success'),
+            () => fallbackCopy(text)
+          );
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Скопировано в буфер обмена', 'success');
+        } catch {
+          showToast('Не удалось скопировать', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      async function downloadJson() {
+        const prevTab = state.outputTab;
+        const profilesJson = [];
+        for (const p of state.profiles) {
+          const obj = {
+            guid: await getDeterministicGuid(p.name || ''),
+            name: p.name || '',
+            commandline: buildCommandline(p)
+          };
+          if (p.tabColor && /^#[0-9a-fA-F]{6}$/.test(p.tabColor)) {
+            obj.tabColor = p.tabColor.toLowerCase();
+          }
+          if (p.icon && p.icon.trim()) {
+            obj.icon = p.icon.trim();
+          }
+          if (p.startingDirectory && p.startingDirectory.trim()) {
+            obj.startingDirectory = p.startingDirectory.trim();
+          }
+          profilesJson.push(obj);
+        }
+        const blob = new Blob([JSON.stringify({ profiles: profilesJson }, null, 2) + '\n'], {
+          type: 'application/json;charset=utf-8'
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'servers.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        state.outputTab = prevTab;
+        showToast('Файл servers.json сохранён', 'success');
+      }
+
+      /* ====== Привязка событий ====== */
+      function bindEvents() {
+        document.getElementById('btnNewProfile').addEventListener('click', createNewProfile);
+        document.getElementById('btnDuplicateCurrent').addEventListener('click', () => {
+          if (state.selectedId) duplicateProfile(state.selectedId);
+        });
+        document.getElementById('btnDeleteCurrent').addEventListener('click', () => {
+          if (state.selectedId) deleteProfile(state.selectedId);
+        });
+        document.getElementById('btnResetDemo').addEventListener('click', () => {
+          state.profiles = DEMO_PROFILES();
+          state.selectedId = state.profiles[0].id;
+          renderAll();
+          showToast('Восстановлены 2 стартовых примера');
+        });
+
+        // Поля формы
+        ['fName', 'fHost', 'fUser', 'fPort', 'fIcon', 'fIdentityFile', 'fProxyJump', 'fCommand', 'fStartingDir']
+          .forEach(id => {
+            document.getElementById(id).addEventListener('input', updateSelectedFromForm);
+          });
+        document.getElementById('fPreferPwsh').addEventListener('change', updateSelectedFromForm);
+
+        // Кнопки цветовых тегов
+        document.querySelectorAll('.tag-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = getSelectedProfile();
+            if (!p) return;
+            p.tabColorTag = btn.dataset.tag;
+            p.tabColor = btn.dataset.hex;
+            renderAll();
+          });
+        });
+
+        document.getElementById('fColorPicker').addEventListener('input', (e) => {
+          const p = getSelectedProfile();
+          if (!p) return;
+          const hex = e.target.value.toLowerCase();
+          p.tabColor = hex;
+          p.tabColorTag = Object.keys(DEFAULT_COLORS).find(k => DEFAULT_COLORS[k] === hex) || '';
+          document.getElementById('fColorHex').value = hex;
+          document.querySelectorAll('.tag-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.hex === hex);
+          });
+          renderTabStrip();
+          renderProfileList();
+          renderOutput();
+          saveState();
+        });
+
+        document.getElementById('fColorHex').addEventListener('input', (e) => {
+          const p = getSelectedProfile();
+          if (!p) return;
+          let val = e.target.value.trim().toLowerCase();
+          if (val && !val.startsWith('#')) val = '#' + val;
+          if (/^#[0-9a-f]{6}$/.test(val)) {
+            p.tabColor = val;
+            p.tabColorTag = Object.keys(DEFAULT_COLORS).find(k => DEFAULT_COLORS[k] === val) || '';
+            document.getElementById('fColorPicker').value = val;
+            document.querySelectorAll('.tag-btn').forEach(btn => {
+              btn.classList.toggle('active', btn.dataset.hex === val);
+            });
+            renderTabStrip();
+            renderProfileList();
+            renderOutput();
+            saveState();
+          }
+        });
+
+        document.getElementById('btnClearColor').addEventListener('click', () => {
+          const p = getSelectedProfile();
+          if (!p) return;
+          p.tabColor = '';
+          p.tabColorTag = '';
+          renderAll();
+        });
+
+        // Быстрые эмодзи
+        document.querySelectorAll('.emoji-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = getSelectedProfile();
+            if (!p) return;
+            p.icon = btn.dataset.emoji;
+            document.getElementById('fIcon').value = p.icon;
+            renderTabStrip();
+            renderProfileList();
+            renderOutput();
+            saveState();
+          });
+        });
+
+        // Вкладки вывода кода
+        document.querySelectorAll('.output-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            state.outputTab = tab.dataset.out;
+            renderOutput();
+            saveState();
+          });
+        });
+
+        document.querySelectorAll('#psScopeToggle button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.psScope = btn.dataset.scope;
+            renderOutput();
+            saveState();
+          });
+        });
+
+        document.getElementById('btnCopyCode').addEventListener('click', () => {
+          copyText(document.getElementById('codeOutput').textContent);
+        });
+
+        document.getElementById('btnDownloadJson').addEventListener('click', downloadJson);
+
+        // Импорт
+        document.getElementById('btnOpenImport').addEventListener('click', openImportModal);
+        document.getElementById('btnCloseImport').addEventListener('click', closeImportModal);
+        document.getElementById('btnCancelImport').addEventListener('click', closeImportModal);
+        document.getElementById('btnDoImportMerge').addEventListener('click', () => importJson(false));
+        document.getElementById('btnDoImportReplace').addEventListener('click', () => importJson(true));
+        document.getElementById('importFileInput').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            document.getElementById('importTextarea').value = String(reader.result || '');
+          };
+          reader.readAsText(file, 'utf-8');
+        });
+        document.getElementById('importModal').addEventListener('click', (e) => {
+          if (e.target.id === 'importModal') closeImportModal();
+        });
+      }
+
+      loadState();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
