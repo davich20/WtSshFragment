@@ -138,7 +138,6 @@ Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Termina
 ## Веб-конструктор (`docs/index.html`)
 
 - Локально: откройте `docs/index.html` в браузере (работает офлайн, без зависимостей).
-- Онлайн: в настройках репозитория на GitHub включите **Pages** для ветки `main` и папки `/docs`.
 
 ## Конвертация SVG-флагов в PNG
 
